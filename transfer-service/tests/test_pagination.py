@@ -136,3 +136,35 @@ class HistoryPaginationTests(unittest.TestCase):
         self.assertEqual(len(snapshot["messages"]), 5)
         self.assertEqual(snapshot["latest"], ids[-1])
         self.assertEqual(self.store.history(page_size=5)["total"], 4)
+
+    def test_numbered_pages_allow_random_access_and_clamp_to_the_last_page(self):
+        expected = [self.send(f"记录 {i}") for i in range(43)][::-1]
+        for page in (1, 5, 9):
+            response = self.get(f"/api/messages?page_size=5&page={page}")
+            self.assertEqual(response.status_code, 200)
+            data = response.json
+            self.assertEqual(data["page"], page)
+            self.assertEqual(data["total_pages"], 9)
+            self.assertEqual(data["total"], 43)
+            self.assertEqual([row["id"] for row in data["messages"]], expected[(page - 1) * 5:page * 5])
+        last = self.get("/api/messages?page_size=5&page=999999999").json
+        self.assertEqual(last["page"], 9)
+        self.assertEqual(last["total_pages"], 9)
+        self.assertEqual([row["id"] for row in last["messages"]], expected[40:])
+        empty = self.get("/api/messages?q=absent&page_size=5&page=8").json
+        self.assertEqual(empty, {"messages": [], "next": None, "latest": None, "total": 0, "page": 1, "total_pages": 1})
+
+    def test_numbered_pages_validate_input_and_preserve_cursor_compatibility(self):
+        for page in ("", "0", "-1", "1.0", "01", "abc", "1000000000"):
+            self.assertEqual(self.get("/api/messages?page_size=5&page=" + page).status_code, 400, page)
+        for page in (True, False, 0, -1, "1", 1.0):
+            with self.assertRaisesRegex(Problem, "页码无效"):
+                self.store.history(page_size=5, page=page)
+        for i in range(6):
+            self.send(f"cursor boundary {i}")
+        first = self.get("/api/messages?page_size=5").json
+        self.assertNotIn("page", first)
+        self.assertNotIn("total_pages", first)
+        self.assertEqual(self.get("/api/messages?page_size=5&page=2&before=" + first["next"]).status_code, 400)
+        with self.assertRaisesRegex(Problem, "不能同时使用"):
+            self.store.history(page_size=5, page=2, before=first["next"])

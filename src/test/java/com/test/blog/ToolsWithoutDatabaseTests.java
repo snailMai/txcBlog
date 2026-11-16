@@ -207,6 +207,40 @@ class ToolsWithoutDatabaseTests {
         }
     }
 
+    // 勾选模式只出现在显式携带字符类别参数时；全部字符必须落在所选字符集内。
+    @Test
+    void randomPasswordCharacterGroupSelection() throws Exception {
+        String[][] cases = {
+                {"letters=true&digits=false&symbols=false", "[a-hjkmnp-zA-HJKMNP-Z]"},
+                {"letters=false&digits=true&symbols=false", "[1-9]"},
+                {"letters=false&digits=false&symbols=true", "[!@#$%^&*(){}\\[\\].?_]"},
+                {"letters=true&digits=true&symbols=true", "[a-hjkmnp-zA-HJKMNP-Z1-9!@#$%^&*(){}\\[\\].?_]"}
+        };
+        for (String[] pair : cases) {
+            HttpResponse<String> response = request("GET",
+                    "/tools/get/randompwd?num=128&quantity=20&" + pair[0], null);
+            assertTextResponse(response);
+            String[] lines = response.body().split("\n", -1);
+            assertEquals(21, lines.length);
+            for (int i = 0; i < 20; i++) {
+                assertEquals(128, lines[i].length());
+                assertTrue(lines[i].matches(pair[1] + "+"), pair[0]);
+            }
+        }
+        // 缺省字符类别但只传部分参数时，未传的按未勾选处理；length 缺省仍随机 8～10 位。
+        HttpResponse<String> digitsOnly = request("GET", "/tools/get/randompwd?digits=true&quantity=5", null);
+        assertTextResponse(digitsOnly);
+        for (String line : digitsOnly.body().split("\n", -1)) {
+            assertTrue(line.isEmpty() || line.matches("[1-9]{8,10}"));
+        }
+        // 全不勾选或布尔写法非法，返回统一安全错误；旧协议（无类别参数）行为已由既有测试覆盖。
+        for (String query : new String[]{"letters=false&digits=false&symbols=false",
+                "letters=abc", "digits=1.5", "symbols=maybe"}) {
+            assertError(request("GET", "/tools/get/randompwd?" + query, null),
+                    "INVALID_REQUEST", INVALID_MESSAGE);
+        }
+    }
+
     private HttpResponse<String> post(String path, String key, String plain) throws Exception {
         return request("POST", path, json.writeValueAsString(Map.of("key", key, "pwd", plain)));
     }

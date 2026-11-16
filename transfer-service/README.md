@@ -1,6 +1,6 @@
 # 蜗牛传送
 
-当前源码版本为 `v4.2.1`，运行组件仍为 v4.2.0，保留上传前自定义名称和上传后重命名，后缀固定；只更新名称元数据，不修改数据库结构或原文件字节。保留登录卡、图片预览、todoist 共享登录及全部传输功能，部署和实机状态见 ROADMAP。
+当前源码版本为 `v4.3.3`，运行组件继续为 `v4.3.0`；本次仅随宿主对齐源码元数据，未重新构建或部署传输。现有数字页码、上下页、指定页跳转及右下对齐布局保持不变，保留每页 5／10／20 条、搜索筛选和末页删除回退；旧游标接口继续兼容。上传前自定义名称和上传后重命名、登录卡、图片预览、todoist 共享登录及全部传输功能保持，不修改数据库结构或原文件字节。部署和实机状态见 ROADMAP。
 
 新增参数示例：`--origin https://tools.20242233.xyz --additional-origin https://192.168.3.195:8443 --additional-origin https://192.168.3.159:8443`。每个入口独立登录，Cookie 保持 Secure／HttpOnly／SameSite，禁止跨入口混用 Origin。主入口为 HTTP 时不能配置额外入口，不接受通配符或任意客户端来源。局域网证书安装和运行入口见宿主 [直连说明](/Users/macminimai/ai/project/personal-tools/deploy/LAN.md) 。
 
@@ -32,7 +32,7 @@ TRANSFER_PYTHON=/Users/macminimai/ai/project/snail-transfer/.venv/bin/python sh 
 .venv/bin/python -m transfer run --origin https://tools.20242233.xyz --prefix /transfer --port 8765 --data '/Users/macminimai/Library/Application Support/personweb/transfer-data'
 ```
 
-传输服务已部署 v4.2.0，保留 todoist 共享登录；入口为 `https://tools.20242233.xyz/Transfer`。项目专用用户 LaunchAgent 使用独立发布包，登录后启动并自动恢复；数据目录为上述 transfer-data。access-password.txt（0600）仅记录首次密码，网页改密后不会更新，不作为当前密码依据；不重新初始化已有数据或凭据。入口及自启动见部署说明，验收状态见 ROADMAP。
+传输服务已部署 v4.3.0 数字分页，保留 todoist 共享登录；入口为 `https://tools.20242233.xyz/Transfer`。项目专用用户 LaunchAgent 使用独立发布包，登录后启动并自动恢复；数据目录为上述 transfer-data。access-password.txt（0600）仅记录首次密码，网页改密后不会更新，不作为当前密码依据；不重新初始化已有数据或凭据。入口及自启动见部署说明，验收状态见 ROADMAP。
 
 ## 使用和数据
 

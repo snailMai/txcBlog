@@ -68,9 +68,14 @@ async function harness(deleteReply = () => new Response('{"ok":true}'), initialR
         const params = new URLSearchParams(url.split("?")[1]);
         const rows = serverRows.filter(row => (!params.get("q") || row.text.includes(params.get("q"))) &&
           (!params.get("kind") || params.get("kind") === "all" || (params.get("kind") === "text" ? !!row.text : row.files.some(file => params.get("kind") === "image" ? file.mime.startsWith("image/") : !file.mime.startsWith("image/")))));
-        const visible = params.has("before") ? rows.filter(row => positions.get(row.id) > positions.get(params.get("before"))) : rows;
         const size = Number(params.get("page_size") || 30);
-        const reply = new Response(JSON.stringify({ messages: visible.slice(0, size), next: visible.length > size ? visible[size - 1].id : null, total: rows.length, latest: rows[0]?.id || null }));
+        const totalPages = Math.max(1, Math.ceil(rows.length / size));
+        const currentPage = params.has("page") ? Math.min(Number(params.get("page")), totalPages) : null;
+        const visible = params.has("before") ? rows.filter(row => positions.get(row.id) > positions.get(params.get("before"))) :
+          currentPage === null ? rows : rows.slice((currentPage - 1) * size);
+        const payload = { messages: visible.slice(0, size), next: visible.length > size ? visible[size - 1].id : null, total: rows.length, latest: rows[0]?.id || null };
+        if (currentPage !== null) Object.assign(payload, { page: currentPage, total_pages: totalPages });
+        const reply = new Response(JSON.stringify(payload));
         return settings.historyReply ? settings.historyReply(reply, params) : reply;
       }
       if (url.endsWith("/api/stats")) return new Response(JSON.stringify({ count: serverRows.length, used: 0, quota: 1000, reserved: 0 }));
@@ -91,6 +96,10 @@ async function harness(deleteReply = () => new Response('{"ok":true}'), initialR
     async poll() { for (const fn of intervals) fn(); await settle(); },
     async next() { await element("next-page").emit("click"); await settle(); },
     async previous() { await element("previous-page").emit("click"); await settle(); },
+    async go(page, enter = false) { element("page-jump").value = String(page); if (enter) await element("page-jump").emit("keydown", { key: "Enter", preventDefault() {} }); else await element("jump-page").emit("click"); await settle(); },
+    async number(page) { await element("page-numbers").children.find(node => node.dataset.page === String(page)).click(); await settle(); },
+    pageNumbers: () => element("page-numbers").children.map(node => node.textContent),
+    currentPage: () => element("page-numbers").children.find(node => node["aria-current"] === "page")?.textContent,
     async size(size) { element("page-size").value = String(size); await element("page-size").emit("change"); await settle(); },
     async refresh() { element("refresh-button").emit("click"); await settle(); },
     prepend(row) { positions.set(row.id, --newest); serverRows.unshift(row); },
@@ -251,7 +260,7 @@ const manyRecords = count => Array.from({ length: count }, (_, index) => ({
 test("5/10/20 choices replace pages, reset to the first page and reject invalid values", async () => {
   const h = await harness(undefined, manyRecords(43));
   assert.equal(h.boxes().length, 5);
-  assert.equal(h.node("page-status").textContent, "第 1 页");
+  assert.equal(h.currentPage(), "1");
   assert.equal(h.node("previous-page").disabled, true);
   assert.equal(h.node("pagination-total").textContent, "共 43 条");
   await h.next();
@@ -355,7 +364,7 @@ test("a late search response cannot replace the latest search results or paginat
   finish(); await settle();
   assert.equal(h.boxes()[0].dataset.recordId, records[1].id);
   assert.equal(h.node("pagination-total").textContent, "匹配 1 条");
-  assert.equal(h.node("page-status").textContent, "第 1 页");
+  assert.equal(h.currentPage(), "1");
 });
 
 test("a failed reset never leaves previous filter results selectable under the new query", async () => {
@@ -378,6 +387,45 @@ test("records removed by another device can empty a page without trapping naviga
   await h.next();
   assert.equal(h.state.page, 0);
   assert.equal(h.boxes().length, 0);
-  assert.equal(h.node("page-status").textContent, "第 1 页");
+  assert.equal(h.currentPage(), "1");
   assert.equal(h.node("next-page").disabled, true);
+});
+
+test("numbered pages support random navigation and compact page items", async () => {
+  const h = await harness(undefined, manyRecords(105));
+  assert.deepEqual(h.pageNumbers(), ["1", "2", "3", "4", "5", "…", "20", "21"]);
+  assert.equal(h.currentPage(), "1");
+  await h.number(4);
+  assert.equal(h.state.page, 3);
+  assert.equal(h.boxes()[0].dataset.recordId, manyRecords(105)[15].id);
+  let request = h.requests.filter(r => r.url.startsWith("/transfer/api/messages?")).at(-1);
+  assert.equal(new URLSearchParams(request.url.split("?")[1]).get("page"), "4");
+  await h.go(12);
+  assert.equal(h.currentPage(), "12");
+  assert.deepEqual(h.pageNumbers(), ["1", "2", "…", "10", "11", "12", "13", "14", "…", "20", "21"]);
+  assert.equal(h.boxes()[0].dataset.recordId, manyRecords(105)[55].id);
+  await h.go(21, true);
+  assert.equal(h.currentPage(), "21");
+  assert.equal(h.boxes().length, 5);
+  assert.equal(h.node("next-page").disabled, true);
+  request = h.requests.filter(r => r.url.startsWith("/transfer/api/messages?")).at(-1);
+  assert.equal(new URLSearchParams(request.url.split("?")[1]).get("page"), "21");
+});
+
+test("page jump rejects invalid and out-of-range values without requesting", async () => {
+  const h = await harness(undefined, manyRecords(43));
+  const calls = h.requests.length;
+  for (const value of [0, -1, 1.5, "abc", 10]) {
+    await h.go(value);
+    assert.equal(h.requests.length, calls);
+    assert.equal(h.currentPage(), "1");
+    assert.equal(h.node("page-jump").value, "1");
+    assert.match(h.node("toast").textContent, /页码|只有 1 页/);
+  }
+  await h.go(1);
+  assert.equal(h.requests.length, calls);
+  await h.go(2);
+  assert.equal(h.requests.length, calls + 1);
+  assert.equal(h.currentPage(), "2");
+  assert.equal(h.node("page-jump").value, "2");
 });

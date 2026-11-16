@@ -74,8 +74,9 @@
         <button id="history-updated" class="text-button history-updated" type="button" hidden>记录有更新，点击回首页刷新</button>
         <nav id="history-pagination" class="history-pagination" aria-label="传输记录分页">
           <span id="pagination-total" class="small muted">共 0 条</span>
-          <label class="page-size-label" for="page-size">每页<select id="page-size"><option value="5" selected>5 条</option><option value="10">10 条</option><option value="20">20 条</option></select></label>
-          <div class="page-buttons"><button id="previous-page" class="secondary" type="button" disabled>上一页</button><span id="page-status" class="small muted" aria-live="polite">第 1 页</span><button id="next-page" class="secondary" type="button" disabled>下一页</button></div>
+          <label class="page-size-label" for="page-size"><select id="page-size" aria-label="每页条数"><option value="5" selected>5 条/页</option><option value="10">10 条/页</option><option value="20">20 条/页</option></select></label>
+          <div class="page-buttons"><button id="previous-page" class="secondary page-arrow" type="button" aria-label="上一页" disabled>‹</button><span id="page-numbers" class="page-numbers"></span><button id="next-page" class="secondary page-arrow" type="button" aria-label="下一页" disabled>›</button></div>
+          <label class="page-jump" for="page-jump">跳至<input id="page-jump" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" value="1" aria-label="跳转页码">页</label><button id="jump-page" class="secondary" type="button">跳转</button>
         </nav>
       </section>
       <footer class="page-footer"><span>蜗牛传送</span><span>小小的桥，连接你的设备。</span></footer>

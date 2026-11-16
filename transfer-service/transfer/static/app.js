@@ -10,7 +10,7 @@ const endpoint = path => BASE + path;
 const state = { csrf: "", authenticated: false, configured: false, localSetup: false,
   files: [], sending: false, preparing: false, changingPassword: false, deleting: false, kind: "all", next: null, rows: [], search: "", request: 0,
   snapshot: "", clientId: "", signature: "", toastTimer: null,
-  pageSize: 5, page: 0, cursors: [null], pageLoading: false, historyTotal: 0, latest: null, historyChanged: false, historyError: "" };
+  pageSize: 5, page: 0, totalPages: 1, pageLoading: false, historyTotal: 0, latest: null, historyChanged: false, historyError: "" };
 const DEVICE = /Android/i.test(navigator.userAgent) ? "Android" : /Windows/i.test(navigator.userAgent) ? "Windows" : /Mac/i.test(navigator.userAgent) ? "Mac" : "其他设备";
 const QUEUE_KEY = "snail-transfer-draft-v1";
 let imagePreview = null;
@@ -454,14 +454,34 @@ async function refreshStats() {
   $("composer-warning").hidden = !warning;
   label("composer-warning", warning ? "存储空间即将用满，请先备份并删除不需要的内容" : "");
 }
+function pageItems(current, total) {
+  if (total <= 9) return Array.from({ length: total }, (_, index) => index + 1);
+  if (current <= 4) return [1, 2, 3, 4, 5, "…", total - 1, total];
+  if (current >= total - 3) return [1, 2, "…", total - 4, total - 3, total - 2, total - 1, total];
+  return [1, 2, "…", current - 2, current - 1, current, current + 1, current + 2, "…", total - 1, total];
+}
 function updatePagination() {
   const busy = state.pageLoading || state.deleting;
+  const totalPages = Math.max(1, state.totalPages || Math.ceil(state.historyTotal / state.pageSize));
+  const currentPage = Math.min(state.page + 1, totalPages);
   $("page-size").value = String(state.pageSize); $("page-size").disabled = busy;
-  $("previous-page").disabled = busy || state.page === 0;
-  $("next-page").disabled = busy || !state.next;
+  $("previous-page").disabled = busy || currentPage === 1;
+  $("next-page").disabled = busy || currentPage === totalPages;
+  $("page-jump").disabled = busy; $("jump-page").disabled = busy;
+  $("page-jump").max = String(totalPages);
+  if (document.activeElement !== $("page-jump")) $("page-jump").value = String(currentPage);
+  const numbers = pageItems(currentPage, totalPages).map(item => {
+    if (item === "…") { const ellipsis = el("span", "page-ellipsis", "…"); ellipsis.setAttribute("aria-hidden", "true"); return ellipsis; }
+    const button = el("button", `secondary page-number${item === currentPage ? " active" : ""}`, String(item));
+    button.type = "button"; button.dataset.page = String(item); button.disabled = busy || item === currentPage;
+    button.setAttribute("aria-label", `第 ${item} 页`);
+    if (item === currentPage) button.setAttribute("aria-current", "page");
+    button.addEventListener("click", () => { if (!state.pageLoading && !state.deleting && item - 1 !== state.page) return refreshHistory({ page: item - 1 }); });
+    return button;
+  });
+  $("page-numbers").replaceChildren(...numbers);
   $("history-updated").hidden = !state.historyChanged; $("history-updated").disabled = busy;
   $("search").disabled = state.deleting;
-  label("page-status", state.pageLoading ? "读取中…" : `第 ${state.page + 1} 页`);
   const total = `${state.search || state.kind !== "all" ? "匹配" : "共"} ${state.historyTotal} 条`;
   label("pagination-total", total); label("records-caption", total);
   $("history-list").setAttribute("aria-busy", String(state.pageLoading));
@@ -471,12 +491,10 @@ async function refreshHistory({ page = state.page, reset = false, quiet = false 
   if (quiet && (state.pageLoading || $("confirm-dialog").open || $("rename-dialog").open)) return;
   if (reset) {
     clearTimeout(searchTimer); page = 0;
-    Object.assign(state, { page: 0, cursors: [null], next: null, rows: [], signature: "", latest: null, historyTotal: 0, historyChanged: false, historyError: "" });
+    Object.assign(state, { page: 0, totalPages: 1, next: null, rows: [], signature: "", latest: null, historyTotal: 0, historyChanged: false, historyError: "" });
   }
-  const cursor = page === 0 ? null : page === state.page + 1 ? state.next : state.cursors[page];
-  if (page < 0 || (page > 0 && !cursor)) return;
-  const query = new URLSearchParams({ q: state.search, kind: state.kind, page_size: String(state.pageSize) });
-  if (cursor) query.set("before", cursor);
+  if (page < 0) return;
+  const query = new URLSearchParams({ q: state.search, kind: state.kind, page_size: String(state.pageSize), page: String(page + 1) });
   const ticket = ++state.request;
   if (!quiet) { selectedRecords.clear(); state.pageLoading = true; state.historyError = ""; }
   if (reset) renderHistory();
@@ -485,15 +503,17 @@ async function refreshHistory({ page = state.page, reset = false, quiet = false 
     const data = await json(`/api/messages?${query}`);
     if (ticket !== state.request) return;
     const signature = JSON.stringify(data.messages);
+    const totalPages = Number.isInteger(data.total_pages) ? data.total_pages : Math.max(1, Math.ceil(data.total / state.pageSize));
     if (quiet && (state.page > 0 || selectedRecords.size)) {
       state.historyChanged ||= signature !== state.signature || data.latest !== state.latest || data.total !== state.historyTotal;
-      state.historyTotal = data.total; updatePagination(); connected(true); return;
+      state.historyTotal = data.total; state.totalPages = totalPages; updatePagination(); connected(true); return;
     }
-    if (!data.messages.length && page > 0 && data.total > 0) {
+    if (!data.messages.length && page > 0 && data.total > 0 && data.page === undefined) {
       return await refreshHistory({ page: page - 1 });
     }
+    page = Number.isInteger(data.page) ? data.page - 1 : page;
     if (!data.total) page = 0;
-    state.page = page; state.cursors = state.cursors.slice(0, page + 1); state.cursors[page] = page === 0 ? null : cursor;
+    state.page = page; state.totalPages = totalPages;
     state.rows = data.messages; state.next = data.next; state.historyTotal = data.total; state.latest = data.latest; state.historyChanged = false;
     state.historyError = "";
     if (signature !== state.signature) { state.signature = signature; renderHistory(); }
@@ -695,7 +715,20 @@ $("refresh-button").addEventListener("click", refreshFirstPage);
 $("history-updated").addEventListener("click", refreshFirstPage);
 $("all-records").addEventListener("click", () => { $("search").value = ""; state.search = ""; document.querySelector('[data-kind="all"]').click(); });
 $("previous-page").addEventListener("click", () => { if (!state.pageLoading && !state.deleting && state.page > 0) return refreshHistory({ page: state.page - 1 }); });
-$("next-page").addEventListener("click", () => { if (!state.pageLoading && !state.deleting && state.next) return refreshHistory({ page: state.page + 1 }); });
+$("next-page").addEventListener("click", () => { if (!state.pageLoading && !state.deleting && state.page + 1 < state.totalPages) return refreshHistory({ page: state.page + 1 }); });
+function jumpToPage() {
+  if (state.pageLoading || state.deleting) return;
+  const input = $("page-jump"), value = input.value.trim();
+  const totalPages = Math.max(1, state.totalPages || Math.ceil(state.historyTotal / state.pageSize));
+  const page = /^[1-9][0-9]*$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(page) || page < 1 || page > totalPages) {
+    input.value = String(state.page + 1);
+    toast(totalPages > 1 ? `请输入 1～${totalPages} 的页码` : "当前只有 1 页", true); return;
+  }
+  if (page - 1 !== state.page) return refreshHistory({ page: page - 1 });
+}
+$("jump-page").addEventListener("click", jumpToPage);
+$("page-jump").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); jumpToPage(); } });
 $("page-size").addEventListener("change", () => {
   if (state.deleting) return;
   const size = Number($("page-size").value);

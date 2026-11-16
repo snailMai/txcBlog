@@ -36,10 +36,18 @@ public class ToolsController {
         return cipherService.decrypt(request.key(), request.pwd());
     }
 
-    /** 查询参数只包含长度与数量；缺省值沿用旧协议，范围由服务层校验。 */
+    /** 查询参数只包含长度、数量与可选字符类别；三个类别参数都缺省时沿用旧协议，范围由服务层校验。 */
     @GetMapping(value = "/get/randompwd", produces = TEXT_UTF8)
     public String randomPassword(@RequestParam(name = "num", defaultValue = "0") int num,
-                                 @RequestParam(name = "quantity", defaultValue = "1") int quantity) {
-        return passwordService.generate(num, quantity);
+                                 @RequestParam(name = "quantity", defaultValue = "1") int quantity,
+                                 @RequestParam(name = "letters", required = false) Boolean letters,
+                                 @RequestParam(name = "symbols", required = false) Boolean symbols,
+                                 @RequestParam(name = "digits", required = false) Boolean digits) {
+        // 旧调用方不携带字符类别参数，输出格式保持不变；出现任意一个即按勾选模式生成。
+        if (letters == null && symbols == null && digits == null) {
+            return passwordService.generate(num, quantity);
+        }
+        return passwordService.generate(num, quantity,
+                Boolean.TRUE.equals(letters), Boolean.TRUE.equals(digits), Boolean.TRUE.equals(symbols));
     }
 }

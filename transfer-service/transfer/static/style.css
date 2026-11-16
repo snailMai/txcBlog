@@ -27,13 +27,19 @@
 .record-checkbox { margin-right: 4px; }
 .batch-actions .danger { margin-left: auto; padding: 7px 12px; font-size: 12px; }
 .composer-footer .send-actions { flex-shrink: 0; }
-.history-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
-.page-size-label, .page-buttons { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.history-pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.page-size-label, .page-buttons, .page-numbers, .page-jump { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .page-size-label select { border: 1px solid var(--border); border-radius: 6px; background: white; color: #45594e; padding: 5px 8px; min-height: 32px; font: inherit; }
-.page-buttons { margin-left: auto; }
-.page-buttons button { padding: 6px 10px; min-height: 32px; font-size: 12px; white-space: nowrap; }
+.page-buttons { margin-left: 0; }
+.page-buttons button, #jump-page { padding: 6px 9px; min-width: 32px; min-height: 32px; font-size: 12px; white-space: nowrap; }
+.page-buttons .page-arrow { font-size: 20px; line-height: 1; padding: 3px 9px 7px; }
+.page-buttons .page-number.active { background: var(--green); border-color: var(--green); color: white; }
+.page-buttons .page-number.active:disabled { opacity: 1; cursor: default; }
+.page-ellipsis { min-width: 18px; text-align: center; color: var(--muted); }
+.page-jump { color: var(--muted); white-space: nowrap; }
+.page-jump input { width: 44px; min-height: 32px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; background: white; color: #24342e; text-align: center; font: inherit; }
 .history-updated { margin-top: 10px; text-align: left; font-size: 12px; }
-@media(max-width:700px) { .history-pagination { gap: 8px 12px; } .page-buttons { width: 100%; justify-content: flex-end; } .page-buttons button, .page-size-label select { min-height: 36px; } }
+@media(max-width:700px) { .history-pagination { gap: 8px 10px; } .page-buttons { width: 100%; justify-content: flex-end; flex-wrap: wrap; } .page-numbers { display: contents; } .page-buttons button, .page-size-label select, .page-jump input, #jump-page { min-height: 36px; } }
 #send-button { height: 36px; min-width: 76px; padding: 0 12px; border-radius: 6px; font-size: 12px; line-height: 1; gap: 6px; }
 #send-button span { font-size: inherit; line-height: 1; }
 #send-button .send-icon { display: inline-flex; align-items: center; justify-content: center; width: 12px; font-size: 12px; }

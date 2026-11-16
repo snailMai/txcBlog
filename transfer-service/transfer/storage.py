@@ -397,9 +397,13 @@ class Store:
                 db.execute("UPDATE uploads SET message_id=? WHERE id=?", (message_id, upload_id))
             return message_id
 
-    def history(self, search="", kind="all", before=None, page_size=None):
+    def history(self, search="", kind="all", before=None, page_size=None, page=None):
         if page_size is not None and (type(page_size) is not int or page_size not in (5, 10, 20)):
             raise Problem("每页条数只能为 5、10 或 20")
+        if page is not None and (type(page) is not int or page < 1):
+            raise Problem("页码无效")
+        if page is not None and before:
+            raise Problem("页码和分页标识不能同时使用")
         limit = 30 if page_size is None else page_size
         if kind not in ("all", "text", "image", "file"):
             raise Problem("筛选类型无效")
@@ -425,14 +429,24 @@ class Store:
             db.execute("BEGIN")
             summary = db.execute("SELECT COUNT(*) AS total, MAX(m.rowid) AS newest FROM messages m WHERE " + filtered_conditions, filtered_params).fetchone()
             latest = db.execute("SELECT id FROM messages WHERE rowid=?", (summary["newest"],)).fetchone()
-            rows = db.execute("SELECT m.* FROM messages m WHERE " + " AND ".join(conditions) + " ORDER BY m.rowid DESC LIMIT ?", [*params, limit + 1]).fetchall()
+            total_pages = max(1, (summary["total"] + limit - 1) // limit)
+            current_page = min(page, total_pages) if page is not None else None
+            query = "SELECT m.* FROM messages m WHERE " + " AND ".join(conditions) + " ORDER BY m.rowid DESC LIMIT ?"
+            query_params = [*params, limit + 1]
+            if current_page is not None:
+                query += " OFFSET ?"
+                query_params.append((current_page - 1) * limit)
+            rows = db.execute(query, query_params).fetchall()
             messages = []
             for row in rows[:limit]:
                 attachments = [dict(r) for r in db.execute("SELECT id,name,size,mime,sha256,thumb_size FROM uploads WHERE message_id=? ORDER BY rowid", (row["id"],))]
                 messages.append({"id": row["id"], "text": row["text"], "device": row["device"],
                                  "created": row["created"], "files": attachments})
-            return {"messages": messages, "next": rows[limit - 1]["id"] if len(rows) > limit else None,
-                    "total": summary["total"], "latest": latest["id"] if latest else None}
+            result = {"messages": messages, "next": rows[limit - 1]["id"] if len(rows) > limit else None,
+                      "total": summary["total"], "latest": latest["id"] if latest else None}
+            if current_page is not None:
+                result.update(page=current_page, total_pages=total_pages)
+            return result
 
     def remove_message(self, message_id):
         if not ID_PATTERN.fullmatch(message_id):

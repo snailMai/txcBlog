@@ -1,10 +1,10 @@
 # 工具后端
 
-当前自有项目源码版本统一为 `4.3.3`。本次只发布前端扳手页签与品牌图标，Java 和 Todoist 运行产物继续为 v4.3.0，未替换或重启。传输也继续运行 v4.3.0，保留数字分页、文件命名与共享登录。
+当前自有项目源码版本统一为 `4.3.6`。Java、Todoist 和传输服务的运行版本为 v4.3.0。
 
 Java 21／Spring Boot 工具接口与独立 todoist 本地任务模块，不依赖数据库。使用仓库 Maven Wrapper（Maven 3.9.9），运行前让 `JAVA_HOME` 指向 JDK 21。v0.4.0 本地执行版已于 2026-10-20 部署，原工具 WAR 不变。
 
-## 电脑手机同步
+## 信息同步
 
 `transfer-service/` 为蜗牛传送正式源码，随本仓库维护，使用 Python／Flask、SQLite 和磁盘附件，不纳入 Maven 构建。v4.0.0 已部署共享鉴权，保留多个精确 HTTPS Origin、原界面、分片、分页、图片复制、网页改密和批量删除，数据仍由一个服务持有。局域网地址及客户端证书安装见宿主 [直连说明](/Users/macminimai/ai/project/personal-tools/deploy/LAN.md) ；运行与数据边界见 [传输服务说明](transfer-service/README.md) 与 [项目规范](transfer-service/AGENTS.md) 。
 

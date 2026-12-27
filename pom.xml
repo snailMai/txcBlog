@@ -14,7 +14,7 @@
     <!-- 保留可执行 WAR 交付形式，本机由独立 Java 21 运行。 -->
     <packaging>war</packaging>
     <name>personWeb tools</name>
-    <description>Database-free encryption and password tools</description>
+    <description>Database-free tools and local Todoist</description>
     <properties>
         <java.version>21</java.version>
     </properties>

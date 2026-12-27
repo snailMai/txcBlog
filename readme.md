@@ -1,8 +1,8 @@
 # 工具后端
 
-当前自有项目源码版本统一为 `4.3.6`。Java、Todoist 和传输服务的运行版本为 v4.3.0。
+当前自有项目源码统一为 `4.3.6`，统一 Java 后端运行版本为 v4.3.6，信息同步独立服务运行版本为 v4.3.0。
 
-Java 21／Spring Boot 工具接口与独立 todoist 本地任务模块，不依赖数据库。使用仓库 Maven Wrapper（Maven 3.9.9），运行前让 `JAVA_HOME` 指向 JDK 21。v0.4.0 本地执行版已于 2026-10-20 部署，原工具 WAR 不变。
+Java 21／Spring Boot 工具接口与 Todoist 在同一 `myBlog.war` 内运行，不依赖数据库。使用仓库 Maven Wrapper（Maven 3.9.9），运行前让 `JAVA_HOME` 指向 JDK 21。
 
 ## 信息同步
 
@@ -24,11 +24,11 @@ java -jar target/myBlog.war
 ## todoist 本地执行
 
 ```bash
-bash ./mvnw -f todoist/pom.xml verify
-java -jar todoist/target/todoist.jar
+bash ./mvnw verify
+java -jar target/myBlog.war
 ```
 
-默认监听 `127.0.0.1:8091`，不改变工具 WAR。Java 直接读写两份 Markdown，不调用 AI、桌面 IPC、会话或外部命令，不修改原会话及周期脚本。运行用户需有两个文件的读写权限；不放宽整个知识库权限。配置只接受服务端固定绝对路径，浏览器不能指定：
+统一服务监听 `127.0.0.1:8081`，Todoist 模块位于 `src/main/java/com/snailmai/todoist/`。Java 直接读写两份 Markdown，不调用 AI、桌面 IPC、会话或外部命令，不修改原会话及周期脚本。运行用户需有两个文件的读写权限；不放宽整个知识库权限。配置只接受服务端固定绝对路径，浏览器不能指定：
 
 - `todoist.task-file`：默认 `/Users/macminimai/Library/CloudStorage/坚果云-15507814601@163.com/snailmaiNotes/journal/aiTodoist.md`。
 - `todoist.archive-file`：默认 `/Users/macminimai/Library/CloudStorage/坚果云-15507814601@163.com/snailmaiNotes/journal/history/aiTodoistArchive.md`。

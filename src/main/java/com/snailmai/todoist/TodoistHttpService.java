@@ -28,20 +28,25 @@ final class TodoistHttpService extends OncePerRequestFilter {
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     @Autowired TodoistHttpService(Environment environment) { this.environment = environment; }
     TodoistHttpService(Environment environment, RelayRequests relay) { this(environment); this.relay = relay; }
+    @Override protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return !path.equals("/todoist") && !path.startsWith("/todoist/");
+    }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
         response.setHeader("Cache-Control", "no-store"); response.setHeader("X-Content-Type-Options", "nosniff");
         try {
-            if (request.getRequestURI().equals("/todoist/health") && request.getMethod().equals("GET")) {
+            if (path.equals("/todoist/health") && request.getMethod().equals("GET")) {
                 local(); Failure.require(storage.ready(), "STORAGE_UNAVAILABLE"); write(response, 200, Map.of("status", "ready", "mode", "local")); return;
             }
-            if (request.getRequestURI().equals("/todoist/recurring/preview") && request.getMethod().equals("GET")) {
+            if (path.equals("/todoist/recurring/preview") && request.getMethod().equals("GET")) {
                 write(response, 200, local().previewRecurring()); return;
             }
             // 只读任务文件接口：每次请求重新读取解析，只用于列表展示，不写文件。
-            if (request.getRequestURI().equals("/todoist/tasks") && request.getMethod().equals("GET")) {
+            if (path.equals("/todoist/tasks") && request.getMethod().equals("GET")) {
                 writeTasks(response, local().list()); return;
             }
-            Failure.require(request.getRequestURI().equals("/todoist/commands"), "NOT_FOUND");
+            Failure.require(path.equals("/todoist/commands"), "NOT_FOUND");
             if (request.getMethod().equals("GET")) {
                 configure(); write(response, 200, relay.get(id(request.getParameter("requestId")))); return;
             }

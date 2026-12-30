@@ -1,8 +1,10 @@
 # 蜗牛传送
 
+统一登录默认关闭。公网待办与信息同步可共用本站会话。需先安装 personal-platform 网关和精确回调路由，再为传输进程设置 `PLATFORM_SSO=1`。会话只接受本人角色，原同源与 CSRF 检查保留。局域网沿用独立验证。撤销开关并重载可恢复原登录。
+
 当前源码版本为 `v4.3.3`，运行组件继续为 `v4.3.0`；本次仅随宿主对齐源码元数据，未重新构建或部署传输。现有数字页码、上下页、指定页跳转及右下对齐布局保持不变，保留每页 5／10／20 条、搜索筛选和末页删除回退；旧游标接口继续兼容。上传前自定义名称和上传后重命名、登录卡、图片预览、todoist 共享登录及全部传输功能保持，不修改数据库结构或原文件字节。部署和实机状态见 ROADMAP。
 
-新增参数示例：`--origin https://tools.20242233.xyz --additional-origin https://192.168.3.100:8443 --additional-origin https://192.168.3.159:8443`。每个入口独立登录，Cookie 保持 Secure／HttpOnly／SameSite，禁止跨入口混用 Origin。主入口为 HTTP 时不能配置额外入口，不接受通配符或任意客户端来源。局域网证书安装和运行入口见宿主 [直连说明](/Users/macminimai/ai/project/personal-tools/deploy/LAN.md) 。
+新增参数示例：`--origin https://tools.20242233.xyz --additional-origin https://lan.example.test:8443 --additional-origin https://lan.example.test:8443`。每个入口独立登录，Cookie 保持 Secure／HttpOnly／SameSite，禁止跨入口混用 Origin。主入口为 HTTP 时不能配置额外入口，不接受通配符或任意客户端来源。局域网证书安装和运行入口见宿主 [直连说明](~/ai/project/personal-tools/deploy/LAN.md) 。
 
 Windows／安卓共用的私人传输空间，支持文字、图片、文件和历史记录。数据保存在当前 Mac mini；两端通过工具站入口访问，原文件按需下载。文件下载后的本地修改不会回传。
 
@@ -11,16 +13,16 @@ Windows／安卓共用的私人传输空间，支持文字、图片、文件和�
 正式源码位于 txcBlog 仓库的 `transfer-service/`，独立运行，不参与 Maven 构建。使用 Python 3.11 及以上版本，依赖锁定于 `requirements.txt`。新环境从本目录运行：
 
 ```bash
-cd /Users/macminimai/ai/project/personal-tools/back-end/blog/transfer-service
+cd ~/ai/project/personal-tools/back-end/blog/transfer-service
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m transfer run --data data --port 8765
 ```
 
-当前 Mac mini 的原虚拟环境保留在 `/Users/macminimai/ai/project/snail-transfer/.venv/`，生产仍使用其中的 Python；可以从新源码目录直接用该 Python 替代上面命令中的 `.venv/bin/python`，无需移动环境。使用启动脚本时可显式指定：
+当前 Mac mini 的原虚拟环境保留在 `~/ai/project/snail-transfer/.venv/`，生产仍使用其中的 Python；可以从新源码目录直接用该 Python 替代上面命令中的 `.venv/bin/python`，无需移动环境。使用启动脚本时可显式指定：
 
 ```bash
-TRANSFER_PYTHON=/Users/macminimai/ai/project/snail-transfer/.venv/bin/python sh scripts/run.sh --data data --port 18765
+TRANSFER_PYTHON=~/ai/project/snail-transfer/.venv/bin/python sh scripts/run.sh --data data --port 18765
 ```
 
 独立本机入口为 `http://127.0.0.1:8765/`，首次可在本机设置传输密码。对外 HTTPS 模式先通过 `init` 交互设置密码，仅保存哈希；不使用或索取 macOS 登录密码。
@@ -28,8 +30,8 @@ TRANSFER_PYTHON=/Users/macminimai/ai/project/snail-transfer/.venv/bin/python sh 
 工具站集成以同源 `/transfer/` 承载应用，Vue 页面为 `/Transfer`：
 
 ```bash
-.venv/bin/python -m transfer init --data '/Users/macminimai/Library/Application Support/personweb/transfer-data'
-.venv/bin/python -m transfer run --origin https://tools.20242233.xyz --prefix /transfer --port 8765 --data '/Users/macminimai/Library/Application Support/personweb/transfer-data'
+.venv/bin/python -m transfer init --data '~/Library/Application Support/personweb/transfer-data'
+.venv/bin/python -m transfer run --origin https://tools.20242233.xyz --prefix /transfer --port 8765 --data '~/Library/Application Support/personweb/transfer-data'
 ```
 
 传输服务已部署 v4.3.0 数字分页，保留 todoist 共享登录；入口为 `https://tools.20242233.xyz/Transfer`。项目专用用户 LaunchAgent 使用独立发布包，登录后启动并自动恢复；数据目录为上述 transfer-data。access-password.txt（0600）仅记录首次密码，网页改密后不会更新，不作为当前密码依据；不重新初始化已有数据或凭据。入口及自启动见部署说明，验收状态见 ROADMAP。

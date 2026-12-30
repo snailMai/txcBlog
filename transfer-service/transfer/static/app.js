@@ -140,6 +140,13 @@ function showAuth() {
   $("password-dialog").close(); $("password-form").reset();
   $("confirm-dialog").close(); clearSelection();
   $("workspace").hidden = true; $("auth-screen").hidden = false;
+  if (state.unified) {
+    $("login-form").hidden = true;
+    $("setup-hint").hidden = true;
+    label("auth-description", "请使用个人工作台账号登录。");
+    $("sso-login").hidden = false;
+    return;
+  }
   const setup = !state.configured;
   $("login-form").hidden = setup && !state.localSetup;
   $("setup-hint").hidden = !setup;
@@ -151,6 +158,9 @@ function showAuth() {
 async function boot() {
   try {
     const info = await json("/api/session");
+    state.unified = info.unified === true;
+    $("change-password-button").hidden = state.unified;
+    $("sso-login").hidden = !state.unified;
     Object.assign(state, { csrf: info.csrf, authenticated: info.authenticated, configured: info.configured, localSetup: info.local_setup });
     if (state.authenticated) await showWorkspace(); else showAuth();
   } catch (error) { label("auth-description", "暂时无法连接传输空间。"); label("auth-error", error.message); }

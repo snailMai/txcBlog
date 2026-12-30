@@ -17,6 +17,25 @@ from werkzeug.security import check_password_hash
 from .storage import LEGACY_CHUNK_SIZE, Problem, Store
 
 
+
+def platform_owner(cookie):
+    """只把当前站点的不透明会话传给本机认证网关，故障时拒绝访问。"""
+    from http.client import HTTPConnection, HTTPException
+    connection = HTTPConnection("127.0.0.1", 19001, timeout=3)
+    try:
+        parts = [x.strip() for x in cookie.split(";") if x.strip().startswith("__Host-pp-session=")]
+        if len(parts) != 1:
+            return False
+        connection.request("GET", "/sso/check", headers={
+            "Host": "tools.20242233.xyz", "X-Forwarded-Proto": "https", "Cookie": parts[0]})
+        response = connection.getresponse()
+        return response.status == 204 and response.getheader("X-Platform-Role") == "owner"
+    except (OSError, HTTPException, ValueError):
+        return False
+    finally:
+        connection.close()
+
+
 def create_app(directory=None, origin=None, quota=20_000_000_000, testing=False, prefix="", additional_origins=None):
     # 固定服务端挂载点；不能接受任意客户端路径，也不信任转发前缀头。
     if not isinstance(prefix, str) or (prefix and not re.fullmatch(r"(?:/[A-Za-z0-9_-]+)+", prefix)):
@@ -57,7 +76,12 @@ def create_app(directory=None, origin=None, quota=20_000_000_000, testing=False,
         SESSION_REFRESH_EACH_REQUEST=False,
     )
 
+    def unified():
+        return os.environ.get("PLATFORM_SSO") == "1" and request.host.lower() == "tools.20242233.xyz"
+
     def authorized():
+        if unified():
+            return platform_owner(request.headers.get("Cookie", ""))
         sid = session.get("sid")
         if not sid:
             return False
@@ -69,6 +93,8 @@ def create_app(directory=None, origin=None, quota=20_000_000_000, testing=False,
         expected_origin = origins_by_host.get(request.host.lower())
         if expected_origin is None:
             raise Problem("访问地址不匹配，请使用配置的入口地址", 400)
+        if unified() and request.path in ("/api/login", "/api/password", "/api/setup"):
+            raise Problem("请通过统一账号管理登录", 403)
         if request.path == "/share-target":
             return None  # Only the service worker receives share data; no server mutation.
         if request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -140,7 +166,7 @@ def create_app(directory=None, origin=None, quota=20_000_000_000, testing=False,
         if prefix and authenticated:
             # 旧挂载路径 Cookie 的签名及 sid 继续有效，原样换发根路径 Cookie。
             session.modified = True
-        return jsonify(authenticated=authenticated, configured=store.configured(), csrf=csrf(), local_setup=local)
+        return jsonify(authenticated=authenticated, configured=store.configured(), csrf=csrf(), local_setup=local, unified=unified())
 
     @app.get("/api/todoist-authorize")
     def authorize_todoist():
@@ -193,6 +219,11 @@ def create_app(directory=None, origin=None, quota=20_000_000_000, testing=False,
 
     @app.post("/api/logout")
     def logout():
+        if unified():
+            session.clear()
+            response = jsonify(ok=True)
+            response.delete_cookie("__Host-pp-session", path="/", secure=True, httponly=True, samesite="Lax")
+            return response
         with store.db() as db:
             db.execute("DELETE FROM sessions WHERE id=?", (session.get("sid", ""),))
         session.clear()

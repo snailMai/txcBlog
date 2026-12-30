@@ -32,6 +32,23 @@ class TodoistAuthTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return response.json['csrf']
 
+    def test_sso_owner_requires_gateway_and_preserves_csrf(self):
+        from unittest.mock import patch
+        origin = "https://tools.20242233.xyz"
+        app = create_app(Path(self.temp.name) / "sso", origin=origin, testing=True)
+        self.addCleanup(app.extensions["store"].close)
+        client = app.test_client()
+        with patch.dict("os.environ", PLATFORM_SSO="1"), patch("transfer.app.platform_owner", return_value=False) as check:
+            self.assertEqual(client.get("/api/todoist-authorize", base_url=origin, headers={"X-Platform-Role":"owner"}).status_code, 401)
+            self.assertEqual(client.post("/api/login", base_url=origin).status_code, 403)
+            check.return_value = True
+            info = client.get("/api/session", base_url=origin).json
+            self.assertTrue(info["unified"] and info["authenticated"])
+            headers = {"X-Forwarded-Method":"POST", "Origin":origin}
+            self.assertEqual(client.get("/api/todoist-authorize", base_url=origin, headers=headers).status_code, 403)
+            headers["X-CSRF-Token"] = info["csrf"]
+            self.assertEqual(client.get("/api/todoist-authorize", base_url=origin, headers=headers).status_code, 204)
+
     def test_shared_login_and_write_csrf(self):
         self.assertEqual(self.request('todoist-authorize').status_code, 401)
         token = self.login()

@@ -2,9 +2,9 @@
 
 统一登录默认关闭。公网待办与信息同步可共用本站会话。需先安装 personal-platform 网关和精确回调路由，再为传输进程设置 `PLATFORM_SSO=1`。会话只接受本人角色，原同源与 CSRF 检查保留。局域网沿用独立验证。撤销开关并重载可恢复原登录。
 
-当前源码版本为 `v4.3.3`，运行组件继续为 `v4.3.0`；本次仅随宿主对齐源码元数据，未重新构建或部署传输。现有数字页码、上下页、指定页跳转及右下对齐布局保持不变，保留每页 5／10／20 条、搜索筛选和末页删除回退；旧游标接口继续兼容。上传前自定义名称和上传后重命名、登录卡、图片预览、todoist 共享登录及全部传输功能保持，不修改数据库结构或原文件字节。部署和实机状态见 ROADMAP。
+当前源码版本为 `v4.3.7`，运行组件继续为 `v4.3.0`。统一登录适配只在源码中提供，未发布。现有数字页码、上下页、指定页跳转及右下对齐布局保持不变，保留每页 5／10／20 条、搜索筛选和末页删除回退；旧游标接口继续兼容。上传前自定义名称和上传后重命名、登录卡、图片预览、todoist 共享登录及全部传输功能保持，不修改数据库结构或原文件字节。部署和实机状态见 ROADMAP。
 
-新增参数示例：`--origin https://tools.20242233.xyz --additional-origin https://lan.example.test:8443 --additional-origin https://lan.example.test:8443`。每个入口独立登录，Cookie 保持 Secure／HttpOnly／SameSite，禁止跨入口混用 Origin。主入口为 HTTP 时不能配置额外入口，不接受通配符或任意客户端来源。局域网证书安装和运行入口见宿主 [直连说明](~/ai/project/personal-tools/deploy/LAN.md) 。
+新增参数示例：`--origin https://tools.20242233.xyz --additional-origin https://lan-primary.example.test:8443 --additional-origin https://lan-secondary.example.test:8443`。每个入口独立登录，Cookie 保持 Secure／HttpOnly／SameSite，禁止跨入口混用 Origin。主入口为 HTTP 时不能配置额外入口，不接受通配符或任意客户端来源。局域网证书安装和运行入口见宿主 [直连说明](~/ai/project/personal-tools/deploy/LAN.md) 。
 
 Windows／安卓共用的私人传输空间，支持文字、图片、文件和历史记录。数据保存在当前 Mac mini；两端通过工具站入口访问，原文件按需下载。文件下载后的本地修改不会回传。
 
